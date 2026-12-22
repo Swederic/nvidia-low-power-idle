@@ -21,3 +21,13 @@ post-resume,ple-ram-8192,short-inference-peak,,300,,,,,,,approx peak; engine 7 s
 post-resume,ple-ram-8192,short-inference-idle,,19,,,,,,,
 post-resume,ple-ram-8192,long-inference,,200,,,,5435,120.5,,approx meter 17 s
 post-resume,ple-ram-8192,idle-after-long-inference,,20,,,,,,,6 min after long inference
+historical,no-discrete-gpu,idle,,9,,,,,,,historical tuned B760 baseline; not a controlled board-power comparison
+historical,GTX1070-580.196.07,idle,,21,PC6,,,,,,PC6 86.8%
+historical,RTX3060Ti-580.196.07-GSP-on,idle,,28,PC3,,,,,,PC3 91.3%; ReBAR off
+historical,RTX3060Ti-580.196.07-GSP-off,idle,,22,PC6,,,,,,PC6 86.9%
+historical,RTX3060Ti-590.44.01-GSP-off,idle,,28,PC3,,,,,,PC6 0%; kernel 6.17
+historical,RTX3060Ti-590.44.01-GSP-off-0x30,idle,,23,PC6,,,,,,PC6 approximately 85%
+historical,RTX3060Ti-620.70.10-GSP-off-0x30,idle,,22,PC6,,,,,,approximate
+historical,RTX3060Ti-620.70.10-GSP-on-0x30,idle,,22,PC6,,,,,,PC6 approximately 84.5%
+historical,RTX5060Ti-16GB-620.70.10-default,idle,,22,PC3,,,,,,PC3 approximately 89-90%
+historical,RTX5060Ti-16GB-620.70.10-0x30,idle,,18,PC6,,,,,,PC6 approximately 86%
