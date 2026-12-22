@@ -8,6 +8,10 @@ These drafts are not posted. Publish after merging the reviewed documentation. A
 
 I am investigating low idle power on a headless Proxmox server (Intel i5-13500, ASUS B760 DDR4, 64 GB RAM, RTX 4070 SUPER, kernel 7.0.14-35-pve, NVIDIA 620.70.10 open kernel module with GSP).
 
+The host previously reached ~9 W without a discrete GPU; even the optimized ~19–20 W loaded idle is roughly twice that level.
+
+The PC6 issue was narrowed from a GTX 1070/RTX 5060 Ti contrast to an RTX 3060 Ti driver-branch comparison: R580 reached PC6 with GSP disabled whereas 590.44.01 did not; PCIEPowerControl=0x30 recovered PC6 in R590 and R620 even with GSP enabled. The workaround also succeeded on the RTX 5060 Ti 16 GB and RTX 4070 SUPER. The open driver source shows removal of SET_ASPM_FEATURE and a new PCIe policy parser/cache in R590; my report links the exact source tags. Can NVIDIA clarify that policy transition and whether it explains this platform behavior?
+
 There appear to be two distinguishable effects: with default registry settings I observe PC3 and 25.7 W at the wall before model load, ~33 W after. With PCIEPowerControl=0x30 I get PC6, ~18.5 W before and ~27.5 W after. The increase persists after stopping Strata, including after releasing VRAM. A core module reload or GPU reset with the workload stopped recovers low idle; reloading only UVM does not.
 
 On 620.70.10, setting UseKernelSuspendNotifiers=0 and PreserveVideoMemoryAllocations=1 restored /proc/driver/nvidia/suspend. With my CUDA workload quiescent, a manual driver suspend/resume (without host suspend) reduced idle to ~19–20 W with 11,330 MiB still allocated. It took 40.4 seconds. Subsequent inference succeeded at essentially the previous performance (~120 tok/s decode, ~5.4k tok/s prefill) and wall power returned to ~19–20 W without another operation.
@@ -26,7 +30,7 @@ I have been tuning a headless i5-13500/B760 Proxmox box for local inference. Wit
 
 A one-time experimental NVIDIA driver suspend/resume with the model loaded and GPU quiescent got idle down to ~19–20 W. The interesting bit: it returned to ~19–20 W after subsequent inference without repeating the operation, and still delivered ~120 tok/s decode and ~5,435 tok/s prefill on a 72k-token prompt.
 
-Driver 620.70.10 (open module/GSP), RTX 4070 SUPER, 64 GB DDR4. This is a single-system result, not a general-purpose fix; suspend/resume took ~40 s and needs sufficient memory/backup space and no active requests. Long-term reproducibility still needs testing.
+Driver 620.70.10 (open module/GSP), RTX 4070 SUPER, 64 GB DDR4. For context the host previously idled at ~9 W without the GPU. The separate PC6 fix also worked on a 3060 Ti and 5060 Ti 16 GB; I narrowed the PC6 regression to the R580/R590 branch comparison and documented the source-level changes. This is a single-system result, not a general-purpose fix; suspend/resume took ~40 s and needs sufficient memory/backup space and no active requests. Long-term reproducibility still needs testing.
 
 I documented the measurements and exact configuration here: https://github.com/Swederic/nvidia-low-power-idle
 
