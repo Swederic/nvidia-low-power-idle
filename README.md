@@ -13,6 +13,8 @@ Crucially, a subsequent short inference and a long-context inference completed s
 
 ## Results at a glance
 
+The tuned server had previously reached approximately **9 W at the wall with no discrete GPU**. Even the optimized 19–20 W loaded idle therefore represents roughly twice the no-GPU system consumption. This baseline is historical, not a controlled GPU-only power measurement.
+
 All power figures below refer to the **entire server at the AC outlet**, not GPU board power. Approximate manually observed values; these are not synchronized laboratory averages.
 
 | Configuration | Before model load | Model loaded, idle |
@@ -80,7 +82,13 @@ On this machine, the following module option enabled PC6 with GSP:
 options nvidia NVreg_RegistryDwords="PCIEPowerControl=0x30"
 ~~~
 
-**Important:** this registry value is experimentally validated here only. Its exact internal bit semantics are unknown; this report does not claim that it is a supported universal setting. Do not overwrite any other registry options that your setup requires. Read the [reproduction and recovery guide](docs/reproduction.md) before changing kernel modules.
+**Important:** the PC6 workaround is verified on RTX 3060 Ti (Ampere), RTX 4070 SUPER (Ada) and RTX 5060 Ti 16 GB (Blackwell) on the B760 platform. The live-model suspend/resume is verified only on the 4070 SUPER. The open driver source defines bits 4–5 of the R590 PCIEPowerControl mask as L0s/L1 policy; 0x30 selects both. This is not a documented universal user setting or a proof of the underlying cause. Do not overwrite any other registry options that your setup requires. Read the [reproduction and recovery guide](docs/reproduction.md) before changing kernel modules.
+
+### Why R590 is an important clue
+
+The original comparison was GTX 1070 reaching PC6 while RTX 5060 Ti remained in PC3. An RTX 3060 Ti let us compare driver branches with and without GSP: R580 reached PC6 with GSP disabled; 590.44.01 remained in PC3 even with GSP disabled. The 0x30 override then restored PC6 on R590 and R620, including with GSP enabled. GSP was a useful diagnostic clue, not the root cause.
+
+The published R580/R590 kernel source shows removal of the client SET_ASPM_FEATURE control and addition of a PCIe power-control policy parser/cache in the R590 BIF implementation. The exact causal chain is not established, but the source-level differences and controlled tests give NVIDIA a specific lead. See the [detailed history, cross-GPU measurements and versioned source links](docs/experiments.md#how-we-narrowed-the-problem-down-december-2026).
 
 Always verify the *loaded* value:
 
