@@ -4,11 +4,57 @@
 
 This is a reconstruction of operator-reported measurements and selected terminal output from 22 December 2026 and preceding platform tests. It is not a continuous automated measurement trace. Power figures are approximate observations from an external AC power meter; meter model, sampling interval and uncertainty remain to be recorded. No randomized experiment or repeated statistical samples have been performed. Earlier test configurations are labeled separately.
 
-## Platform history
+## How we narrowed the problem down (December 2026)
 
-Earlier B760 testing showed that deep package C-states were achievable without the discrete GPU. On 9 December, after setting the RTL8127 L1 ASPM control, a user log showed approximately 81–85% PC10 and 0.90–0.99 W package power. The PSU and GPU configurations subsequently changed; those absolute wall readings are not a directly comparable baseline.
+The starting point was an unusually low **~9 W AC idle without the discrete GPU**, reported by the operator on the tuned B760 platform. Adding a GPU therefore still roughly doubles total system idle even after optimization. At 19–20 W with the model loaded, we are not claiming that the GPU has zero idle overhead: the system-level delta versus the no-GPU reference is about 10–11 W. The precise configurations and measurement intervals of the older no-GPU run have not been independently reconstructed; this is a useful context figure, not an isolated board-power measurement.
 
-On 16 December, a different GPU test (reported as RTX 5060 Ti in the earlier notes; confirm exact board before using this as cross-GPU evidence) with 620.70.10 open modules/GSP showed ~22 W / PC3 before and ~18 W / PC6 following PCIEPowerControl=0x30. Package power changed from ~3.1–3.7 W to ~0.9 W. This is historical supporting evidence only; the main case study is the RTX 4070 SUPER.
+On 14–16 December the initial mystery was why a much older GTX 1070 could reach PC6 on the B760 while the RTX 5060 Ti 16 GB restricted the same platform to PC3. The experiment then moved to an RTX 3060 Ti, which supports both GSP and the fallback proprietary RM path. Holding the GPU fixed while altering the firmware setting and driver branch was pivotal.
+
+| GPU | Driver / setting | Wall idle | Package state |
+|---|---|---:|---|
+| GTX 1070 (Pascal) | 580.196.07 proprietary | 21 W | PC6 86.8% |
+| RTX 3060 Ti (Ampere) | 580.196.07 proprietary, GSP on, ReBAR off | 28 W | PC3 91.3% |
+| RTX 3060 Ti | 580.196.07, GSP disabled | 22 W | PC6 86.9% |
+| RTX 3060 Ti | 590.44.01, GSP disabled, no override | 28 W | PC3 ~88–90%; PC6 0% |
+| RTX 3060 Ti | 590.44.01, GSP disabled, PCIEPowerControl=0x30 | 23 W | PC6 ~85% |
+| RTX 3060 Ti | 620.70.10, GSP disabled, PCIEPowerControl=0x30 | ~22 W | PC6 |
+| RTX 3060 Ti | 620.70.10, GSP enabled, PCIEPowerControl=0x30 | 22 W | PC6 ~84.5% |
+| RTX 5060 Ti 16 GB (Blackwell) | 620.70.10 open, default | ~22 W | PC3 ~89–90% |
+| RTX 5060 Ti 16 GB | 620.70.10 open, PCIEPowerControl=0x30 | ~18 W | PC6 ~86% |
+| RTX 4070 SUPER (Ada) | 620.70.10 open, default | 25.7 W | PC3 |
+| RTX 4070 SUPER | 620.70.10 open, PCIEPowerControl=0x30 | 18.5 W | PC6 |
+
+Absolute figures are historical operator readings; PSU, RAM, other ASPM tuning, kernel and system load were not necessarily held constant across every row. The R590 test was reported with kernel 6.17. Compare within each paired test, not across GPUs as a board-power ranking.
+
+**GSP was a clue, not the root cause.** Turning it off helped with R580 on the 3060 Ti, but no longer helped by itself in R590. Forcing the registry mask restored PC6 in R590 and R620, including with GSP enabled. The successful PC6 workaround therefore spans Ampere, Ada and Blackwell: RTX 3060 Ti, RTX 4070 SUPER and RTX 5060 Ti 16 GB. The GTX 1070 is an important unmodified comparison, not another demonstrated registry-override success.
+
+The separate live-model suspend/resume result and post-resume inference tests in this report were performed on the RTX 4070 SUPER only. Do not extrapolate those results to the 3060 Ti or 5060 Ti without testing.
+
+## What changed in NVIDIA's driver?
+
+The version experiment narrowed the behavioral transition to the **R580 versus R590 branches**, specifically 580.196.07 versus 590.44.01 (the R590 beta released 2 December 2025). These are tested branch snapshots, not proof of the first chronological affected build; the R580 maintenance branch continued after R590 development began.
+
+A comparison of NVIDIA's published open-kernel-module source at those exact tags reveals concrete supporting changes:
+
+- The R580 BIF control header defines NV0080_CTRL_CMD_BIF_SET_ASPM_FEATURE (0x800104), a client ASPM feature override. In the R590 header this entire control definition is absent. The ASPM CYA update and GET_PCIE_POWER_CONTROL_MASK controls remain.
+- The R590 kernel BIF implementation contains new PCIe power-control parsing and cache infrastructure compared with the inspected R580 file: _kbifParsePciePowerControl and kbifGetPciePowerControlValue_IMPL. It resolves chipset/GPU-specific or wildcard registry, UEFI and other inputs, including a legacy SBIOS cookie. This is a more elaborate policy mechanism, not merely a change in GSP defaults.
+- The R590 generated BIF header defines the PCIEPOWERCONTROL bit field: bits 4–5 encode ASPM, while the lower four bits relate to RTD3 and related overrides. In that source layout 0x10 selects L0s, 0x20 selects L1, and 0x30 selects both. These values are decoded from source, not a supported public configuration contract. Writing 0x30 as a complete mask leaves those lower four bits clear; do not casually combine experimental overrides.
+- The standard PCIe link registers already showed L1 enabled in the failed PC3 case. The internal policy change can therefore affect more than what a single LnkCtl snapshot tells us. It does not prove that the GPU actually enters L0s/L1, nor that the removed control alone is the cause.
+
+### Source references
+
+- [580.196.07 BIF control header (ASPM override present)](https://github.com/NVIDIA/open-gpu-kernel-modules/blob/580.196.07/src/common/sdk/nvidia/inc/ctrl/ctrl0080/ctrl0080bif.h#L81-L103)
+- [590.44.01 BIF control header (override absent)](https://github.com/NVIDIA/open-gpu-kernel-modules/blob/590.44.01/src/common/sdk/nvidia/inc/ctrl/ctrl0080/ctrl0080bif.h)
+- [580.196.07 kernel BIF implementation](https://github.com/NVIDIA/open-gpu-kernel-modules/blob/580.196.07/src/nvidia/src/kernel/gpu/bif/kernel_bif.c)
+- [590.44.01 PCIe power-control parser and cache](https://github.com/NVIDIA/open-gpu-kernel-modules/blob/590.44.01/src/nvidia/src/kernel/gpu/bif/kernel_bif.c#L424-L575)
+- [590.44.01 PCIEPOWERCONTROL bit-field definition](https://github.com/NVIDIA/open-gpu-kernel-modules/blob/590.44.01/src/nvidia/generated/g_kernel_bif_nvoc.h#L181-L207)
+- [NVIDIA 590.44.01 release highlights](https://www.nvidia.com/en-us/drivers/details/258750/)
+- [NVIDIA R555 beta release highlights (GSP default change, May 2024)](https://www.nvidia.com/en-us/drivers/details/224751/)
+- [NVIDIA kernel-module installation guide (R560 open-module default; Turing and later)](https://docs.nvidia.com/datacenter/tesla/driver-installation-guide/610/kernel-modules.html)
+
+The R555 GSP default change predates the observed R580/R590 behavior and does not explain the controlled GSP-off result. The public R590 release highlights do not explicitly identify this PCIe policy change. The source differences and the A/B results provide a concrete lead for NVIDIA engineers, **not proof of an exact internal causal path or commit**. An ideal follow-up would test additional branch snapshots, use the same kernel and hardware, and ask NVIDIA how the legacy override and new mask interact on this platform.
+
+Earlier B760 testing (9 December) reached approximately 81–85% PC10 and 0.90–0.99 W package power after RTL8127 L1 ASPM tuning without the discrete GPU. Other historical X99 tests with GTX 1080 and P104-100 also reached PC6 (~93.6%), supporting the observation that PCIe NVIDIA devices do not universally prevent deep package states.
 
 ## A/B experiment on RTX 4070 SUPER
 
