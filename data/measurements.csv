@@ -1,0 +1,23 @@
+experiment,configuration,phase,minutes_after_resume,wall_w,pc_state,gpu_board_w,vram_mib,prefill_tokens_s,decode_tokens_s,expert_hit_pct,notes
+idle-ab,registry-default,before-load,,25.7,PC3,,,,,,reported
+idle-ab,registry-default,loaded-idle,,33,PC3,,,,,,approximate
+idle-ab,registry-0x30,before-load,,18.5,PC6,,,,,,reported
+idle-ab,registry-0x30,loaded-idle,,27.5,PC6,6.79,11329,,,,PC6 approximately 75-82 percent
+prefill,ple-direct-4096,long-prompt,,,,,,3559,117.5,94.9,72561 prompt tokens
+prefill,ple-ram-4096,long-prompt,,,,,,4626,115.5,94.9,unlocked PLE
+prefill,ple-ram-8192,long-prompt,,,,,,5593,120.3,95.4,unlocked PLE
+transition,legacy-procfs,suspend-resume,,73,,,,,,,approx 45 s elevated power; command 40.432 s
+resume,legacy-procfs,immediate-telemetry,,,,4,11330,,,,P8
+resume,legacy-procfs,idle,7,21.4,,,,,,,
+resume,legacy-procfs,idle,12,21.1,,,,,,,
+resume,legacy-procfs,idle,14,20.6,,,,,,,
+resume,legacy-procfs,idle,16,20.2,,,,,,,
+resume,legacy-procfs,idle,18,20,,,,,,,
+resume,legacy-procfs,idle,20,20.1,,,,,,,
+resume,legacy-procfs,idle,25,21,,,,,,,
+resume,legacy-procfs,console-closed,,19.6,,,,,,,causality unverified
+resume,legacy-procfs,browser-closed,,19.7,,,,,,,causality unverified
+post-resume,ple-ram-8192,short-inference-peak,,300,,,,,,,approx peak; engine 7 s; meter activity 20 s
+post-resume,ple-ram-8192,short-inference-idle,,19,,,,,,,
+post-resume,ple-ram-8192,long-inference,,200,,,,5435,120.5,,approx meter 17 s
+post-resume,ple-ram-8192,idle-after-long-inference,,20,,,,,,,6 min after long inference
