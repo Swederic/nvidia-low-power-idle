@@ -43,7 +43,7 @@ The benchmark uses Qwen4-35B-A3B Compact in Strata, a configured 131,072-token c
 | CPU | Intel Core i5-13500, 6 P-cores + 8 E-cores, 20 threads |
 | Memory | 64 GB DDR4-3200, 4 × 16 GB Kingston; XMP 3200 reported earlier |
 | GPU | NVIDIA GeForce RTX 4070 SUPER, 12 GB |
-| PSU | Corsair RM850x (2021), reported in preceding hardware tests |
+| PSU | Corsair RM750x (2021), reported in preceding hardware tests |
 | Storage | NVMe/ZFS; read throughput around 3.2 GB/s observed in inference tests |
 | OS | Debian-based Proxmox VE; test kernel 7.0.14-35-pve |
 | NVIDIA driver | 620.70.10, open kernel module; GSP enabled |
